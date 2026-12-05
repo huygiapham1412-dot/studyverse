@@ -9652,6 +9652,7 @@ function createAudio(env = {}) {
     if (!ElementCtor) return;
     if (music && music.element) {
       if (restart) { try { music.element.currentTime = 0; } catch (e) { /* ignore */ } }
+      music.element.loop = true; // when the track ends during a focus session it starts again
       music.element.volume = Math.min(1, settings.volume * MUSIC_RELATIVE_GAIN);
       if (music.element.paused) { const p = music.element.play(); if (p && p.catch) p.catch(() => {}); }
       return;
@@ -10108,7 +10109,7 @@ const messagesVi = Object.freeze({
 
   'toast.dismiss': 'Đóng thông báo',
   'toast.error.generic': 'Đã có lỗi xảy ra. Tiến trình của bạn vẫn an toàn. Hãy tải lại trang nếu lỗi tiếp tục.',
-  'sync.toast.failed': 'Chưa lưu được lên đám mây. Hãy kiểm tra kết nối rồi thử lại.',
+  'sync.toast.failed': 'Chưa lưu được dữ liệu trên thiết bị này. Hãy kiểm tra bộ nhớ trình duyệt rồi thử lại.',
   'sync.toast.offline': 'Bạn đang ngoại tuyến. Thay đổi sẽ được gửi lên khi có mạng trở lại.',
 
   'view.error.title': 'Không hiển thị được màn hình này',
@@ -10220,7 +10221,7 @@ const messagesVi = Object.freeze({
   'settings.account.signingIn': 'Đang đăng nhập…',
   'settings.account.error': 'Đăng nhập gặp lỗi',
   'settings.save.label': 'Trạng thái lưu',
-  'settings.save.SYNCED': 'Đã lưu lên đám mây',
+  'settings.save.SYNCED': 'Đã lưu trên thiết bị này',
   'settings.save.PENDING': 'Đang chờ lưu ({count} thay đổi)',
   'settings.save.OFFLINE': 'Ngoại tuyến, sẽ lưu khi có mạng',
   'settings.save.FAILED': 'Lưu chưa thành công',
