@@ -1687,7 +1687,7 @@
 #fa-root .fa-garden__tour[hidden] { display: none; }
 #fa-root .fa-garden__tour--dim { background: rgba(8,18,38,.55); }
 #fa-root .fa-garden__tour-spot { position: absolute; border-radius: 16px; border: 3px solid #F6C85F; box-shadow: 0 0 0 9999px rgba(8,18,38,.55), 0 0 22px 4px rgba(246,200,95,.65); pointer-events: none; }
-#fa-root .fa-garden__tour-card { position: absolute; display: flex; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 3px solid #A8743A; background: linear-gradient(180deg, #FFF8E3, #FBECC8); color: #3B2A14; box-shadow: 0 8px 0 rgba(70,40,12,.35), 0 16px 32px rgba(0,0,0,.35); }
+#fa-root .fa-garden__tour-card { position: absolute; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 3px solid #A8743A; background: linear-gradient(180deg, #FFF8E3, #FBECC8); color: #3B2A14; box-shadow: 0 8px 0 rgba(70,40,12,.35), 0 16px 32px rgba(0,0,0,.35); }
 #fa-root .fa-garden__tour-body { flex: 1; min-width: 0; }
 #fa-root .fa-garden__tour-title { margin: 0 0 4px; font-size: 1.1rem; color: #7A3E0E; }
 #fa-root .fa-garden__tour-body p { margin: 0 0 10px; font-size: .95rem; line-height: 1.45; }
@@ -1718,7 +1718,7 @@
 #fa-root .fa-vt[hidden] { display: none; }
 #fa-root .fa-vt--dim { background: rgba(8,18,38,.55); }
 #fa-root .fa-vt-spot { position: fixed; border-radius: 16px; border: 3px solid #F6C85F; box-shadow: 0 0 0 9999px rgba(8,18,38,.55), 0 0 22px 4px rgba(246,200,95,.65); pointer-events: none; }
-#fa-root .fa-vt-card { position: fixed; display: flex; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 3px solid #A8743A; background: linear-gradient(180deg, #FFF8E3, #FBECC8); color: #3B2A14; box-shadow: 0 8px 0 rgba(70,40,12,.35), 0 16px 32px rgba(0,0,0,.35); }
+#fa-root .fa-vt-card { position: fixed; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 3px solid #A8743A; background: linear-gradient(180deg, #FFF8E3, #FBECC8); color: #3B2A14; box-shadow: 0 8px 0 rgba(70,40,12,.35), 0 16px 32px rgba(0,0,0,.35); }
 #fa-root .fa-vt-body { flex: 1; min-width: 0; }
 #fa-root .fa-vt-title { margin: 0 0 4px; font-size: 1.1rem; color: #7A3E0E; }
 #fa-root .fa-vt-body p { margin: 0 0 10px; font-size: .95rem; line-height: 1.45; }
@@ -5785,7 +5785,10 @@ function build(container, deps) {
     const cw = Math.min(400, sr.width - 24); tourCard.style.width = `${cw}px`; const ch = tourCard.offsetHeight;
     let left = box ? box.x + box.w / 2 - cw / 2 : (sr.width - cw) / 2; let top;
     if (box) top = box.y + box.h / 2 < sr.height / 2 ? box.y + box.h + 16 : box.y - ch - 16; else top = Math.max(76, sr.height * 0.2);
-    left = Math.max(12, Math.min(sr.width - cw - 12, left)); top = Math.max(12, Math.min(sr.height - ch - 12, top));
+    let gIn = 0; try { gIn = window.self !== window.top ? 76 : 0; } catch { gIn = 76; }
+    const gMin = Math.max(12, gIn + 8 - sr.top); const gMax = Math.min(sr.height, (window.innerHeight || sr.height) - sr.top) - 12;
+    tourCard.style.maxHeight = `${Math.max(120, gMax - gMin)}px`; const ch2 = Math.min(ch, gMax - gMin);
+    left = Math.max(12, Math.min(sr.width - cw - 12, left)); top = Math.max(gMin, Math.min(gMax - ch2, top));
     tourCard.style.left = `${left}px`; tourCard.style.top = `${top}px`;
     next.focus({ preventScroll: true });
   }
@@ -11086,7 +11089,9 @@ function mountViewTours(root, { settings, t, mascot }) {
   const help = mk('button', 'fa-vt-help', '?'); help.type = 'button'; help.setAttribute('aria-label', t('tour.open')); help.title = t('tour.open'); help.hidden = true;
   const tools = shellEl.querySelector('.fa-header__tools'); if (tools) tools.prepend(help);
 
-  let view = null; let step = -1; let mascotH = null; let timer = 0;
+  let view = null; let step = -1; let mascotH = null; let timer = 0; let savedScroll = null;
+  // when embedded (Google Sites) the site's sticky header covers the top of the frame: keep the card clear of it
+  const inset = () => { try { return window.self !== window.top ? 76 : 0; } catch { return 76; } };
   const seen = () => { try { const s = settings.get(); return new Set(String((s.ui && s.ui.toursSeen) || '').split(',').filter(Boolean)); } catch { return new Set(); } };
   const markSeen = (v) => { try { const set = seen(); if (set.has(v)) return; set.add(v); settings.update({ ui: { toursSeen: [...set].join(',') } }); } catch { /* optional */ } };
   const currentView = () => shellEl.getAttribute('data-fa-view');
@@ -11095,6 +11100,7 @@ function mountViewTours(root, { settings, t, mascot }) {
   function close(mark) {
     if (mark && view) markSeen(view);
     step = -1; layer.hidden = true;
+    if (savedScroll) { try { window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' }); } catch { /* ignore */ } savedScroll = null; }
     if (mascotH) { try { mascotH.unmount(); } catch { /* gone */ } mascotH = null; }
   }
   function render() {
@@ -11103,7 +11109,11 @@ function mountViewTours(root, { settings, t, mascot }) {
     layer.hidden = false;
     let target = null; if (st.sel && box) target = box.querySelector(st.sel);
     let r = null;
-    if (target) { try { target.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch { /* old browsers */ } const b = target.getBoundingClientRect(); if (b.width > 0 && b.height > 0) r = b; }
+    if (target) {
+      // scroll only THIS document (never scrollIntoView: it also scrolls the parent page when embedded in an iframe and hides the header/nav)
+      try { const q = target.getBoundingClientRect(); const ih = window.innerHeight; if (q.height > 0 && (q.top < inset() + 8 || q.bottom > ih - 8)) window.scrollTo({ top: Math.max(0, (window.scrollY || 0) + q.top - ih / 3), behavior: 'instant' }); } catch { /* old browsers */ }
+      const b = target.getBoundingClientRect(); if (b.width > 0 && b.height > 0) r = b;
+    }
     if (r) { const p = 6; Object.assign(spot.style, { display: 'block', left: `${r.left - p}px`, top: `${r.top - p}px`, width: `${r.width + 2 * p}px`, height: `${r.height + 2 * p}px` }); layer.classList.remove('fa-vt--dim'); }
     else { spot.style.display = 'none'; layer.classList.add('fa-vt--dim'); }
     const host = mk('div', 'fa-garden__hint-mascot');
@@ -11125,14 +11135,16 @@ function mountViewTours(root, { settings, t, mascot }) {
     const vw = window.innerWidth; const vh = window.innerHeight - reserve; const cw = Math.min(400, vw - 24); card.style.width = `${cw}px`; const ch = card.offsetHeight;
     let left = r ? r.left + r.width / 2 - cw / 2 : (vw - cw) / 2; let top;
     if (r) top = r.top + r.height / 2 < vh / 2 ? r.bottom + 16 : r.top - ch - 16; else top = Math.max(80, vh * 0.22);
-    left = Math.max(12, Math.min(vw - cw - 12, left)); top = Math.max(12, Math.min(vh - ch - 12, top));
+    const minTop = Math.max(12, inset() + 8); card.style.maxHeight = `${Math.max(120, vh - minTop - 12)}px`;
+    const ch2 = Math.min(ch, vh - minTop - 12);
+    left = Math.max(12, Math.min(vw - cw - 12, left)); top = Math.max(minTop, Math.min(vh - ch2 - 12, top));
     card.style.left = `${left}px`; card.style.top = `${top}px`;
     next.focus({ preventScroll: true });
   }
   function start(v, force) {
     const tour = TOURS[v]; if (!tour) return; const box = boxOf(v); if (!box) return;
     if (!force && (seen().has(v) || (tour.when && !tour.when(box)))) return;
-    view = v; step = 0; render();
+    view = v; step = 0; savedScroll = { x: window.scrollX || 0, y: window.scrollY || 0 }; render();
   }
   const syncHelp = () => { help.hidden = !TOURS[currentView()]; };
   help.addEventListener('click', () => start(currentView(), true));
